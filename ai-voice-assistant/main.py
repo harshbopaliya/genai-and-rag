@@ -2,7 +2,7 @@ from fastapi import FastAPI, UploadFile, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from openai import OpenAI
-import tempfile, base64
+import base64
 from dotenv import load_dotenv
 from prompt import SYSTEM_PROMPT
 
@@ -25,7 +25,7 @@ app.add_middleware(
 #The API that recives requests from the user interface. 
 # Receives an audio file and session ID as input from the user interface.
 @app.post("/assistant")
-async def transcribe_audio(file: UploadFile, session_id: str = Form("default")):
+async def assistant(file: UploadFile, session_id: str = Form("default")):
     user_prompt_text = await transcribe_audio(audioFile=file)
     ai_response = await getAIResponse(user_prompt=user_prompt_text)
     response_audio = await convertTextToSpeech(text=ai_response)
@@ -37,19 +37,13 @@ async def transcribe_audio(file: UploadFile, session_id: str = Form("default")):
     })
 
 async def transcribe_audio(audioFile: UploadFile):
-    # Save uploaded audio temporarily
-    with tempfile.NamedTemporaryFile(suffix=".webm") as temp_audio:
-        content = await audioFile.read()
-        temp_audio.write(content)
-        temp_audio.flush()
-        temp_audio.seek(0)
-
-        # Transcribe
-        print("Transcribing audio...")
-        transcript = client.audio.transcriptions.create(
-            model="whisper-1",
-            file=open(temp_audio.name, "rb")
-        )
+    # Send the uploaded bytes straight to Whisper (no temp file, so it also works on Windows)
+    content = await audioFile.read()
+    print("Transcribing audio...")
+    transcript = client.audio.transcriptions.create(
+        model="whisper-1",
+        file=(audioFile.filename or "audio.webm", content),
+    )
     return transcript.text
 
 async def getAIResponse(user_prompt: str):
@@ -57,7 +51,10 @@ async def getAIResponse(user_prompt: str):
     print("Fetching Response from AI...")
     completion = client.chat.completions.create(
         model="gpt-4o-mini",
-        messages=[{"role": "system", "content": SYSTEM_PROMPT}]
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": user_prompt},
+        ]
     )
     ai_response = completion.choices[0].message.content
     return ai_response

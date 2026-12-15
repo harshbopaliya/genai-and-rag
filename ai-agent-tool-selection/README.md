@@ -77,7 +77,7 @@ GROQ_API_KEY=your-groq-api-key
 LLM_MODEL=
 ```
 
-`GROQ_API_KEY` is required. If `LLM_MODEL` is empty, the code uses `openai/gpt-oss-120b`. Note that an empty value is not replaced by the default, so either remove the line or set a model name.
+`GROQ_API_KEY` is required. If `LLM_MODEL` is missing or empty, the code uses `openai/gpt-oss-120b`.
 
 ### 3. Start the API
 
@@ -117,8 +117,6 @@ No measured results are recorded in this project.
 
 ## Limitations and caveats
 
-- `/health` reports the model from the `LLAMA_MODEL` variable (default `llama-3.1-70b-versatile`). The agent itself uses `LLM_MODEL` (default `openai/gpt-oss-120b`). The model shown in the health check can therefore differ from the model that answers.
-- The docstrings in `agent.py` describe the model as Llama-70B. The default model in the code is `openai/gpt-oss-120b`.
 - Each `/chat` request is handled on its own. The backend receives only the message, so the agent has no memory of earlier questions, even though the UI shows the history.
 - The `/chat` endpoint has no authentication, and the API does not set CORS headers.
 - Tool results are fetched live from the public APIs each time, with no caching. Those APIs can fail or rate-limit. The error is included in the tool result that goes to the answer composer, so the reply may mention it.

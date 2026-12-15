@@ -2,6 +2,8 @@
 Phase 2: Backend API with BetterDB Semantic Caching
 """
 
+import hashlib
+import json
 import os
 from contextlib import asynccontextmanager
 from dotenv import load_dotenv
@@ -30,6 +32,11 @@ vector_store = FAISS.load_local(
     allow_dangerous_deserialization=True,
 )
 print("✅ Vector store loaded")
+
+# Fingerprint of the current index. Cached answers store it, so answers cached before a
+# re-ingest are treated as misses instead of being served from the old documents.
+with open(os.path.join("vector_store", "index.faiss"), "rb") as _f:
+    INDEX_VERSION = hashlib.sha256(_f.read()).hexdigest()[:16]
 
 llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=0.7)
 
@@ -111,24 +118,40 @@ async def _print_stats() -> None:
     )
 
 
+def _decode_cached(raw: str) -> dict | None:
+    """Return the cached answer and sources, or None if the entry predates the current index."""
+    try:
+        doc = json.loads(raw)
+    except (TypeError, ValueError):
+        return None  # plain-text entry from an older version of this backend
+    if not isinstance(doc, dict) or doc.get("index") != INDEX_VERSION:
+        return None
+    return doc
+
+
 @app.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
 
     # 1. Check semantic cache
     cache_result = await semantic_cache.check(request.question)
 
-    if cache_result.hit:
+    cached = _decode_cached(cache_result.response) if cache_result.hit else None
+
+    if cached is not None:
         similarity_score = round(1 - (cache_result.similarity or 0), 4)
         print(f"[CACHE HIT]  similarity={similarity_score:.4f}  \"{request.question}\"")
         await _print_stats()
         return ChatResponse(
-            answer=cache_result.response,
-            sources=[],
+            answer=cached["answer"],
+            sources=cached["sources"],
             cache_hit=True,
             similarity=similarity_score,
         )
 
-    print(f"[CACHE MISS] \"{request.question}\"")
+    if cache_result.hit:
+        print(f"[CACHE STALE] cached before the last ingest, regenerating  \"{request.question}\"")
+    else:
+        print(f"[CACHE MISS] \"{request.question}\"")
 
     # 2. Retrieve relevant PDF chunks
     relevant_docs = vector_store.similarity_search(request.question, k=3)
@@ -154,7 +177,7 @@ async def chat(request: ChatRequest):
     output_tokens = (response.usage_metadata or {}).get("output_tokens", 0)
     await semantic_cache.store(
         request.question,
-        answer,
+        json.dumps({"answer": answer, "sources": sources, "index": INDEX_VERSION}),
         CacheStoreOptions(
             model="gpt-3.5-turbo",
             input_tokens=input_tokens,

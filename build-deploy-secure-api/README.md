@@ -4,7 +4,7 @@ A small FastAPI application that requires an `X-API-KEY` header on every request
 
 ## Overview
 
-This project covers the basics of putting an API online: writing the endpoints, guarding them with a check that runs before every route, and starting the app with a process command that a hosting platform can use. The access check here is a single shared key compared in a middleware function. It shows the pattern, but the key is hard-coded in the source, so it is a learning example and not a security design. It was built while learning, not as a production service.
+This project covers the basics of putting an API online: writing the endpoints, guarding them with a check that runs before every route, and starting the app with a process command that a hosting platform can use. The access check here is a single shared key compared in a middleware function. The key is read from the `API_KEY` environment variable, so it never lives in the code, but a single shared key is still a learning example rather than a full security design. It was built while learning, not as a production service.
 
 ## Features
 
@@ -25,7 +25,7 @@ flowchart LR
     Check -->|key matches| Routes[FastAPI routes<br/>api.py]
 ```
 
-Every request goes through `check_api_key` before it reaches a route. The middleware compares the header value with the hard-coded key and either returns `401` or passes the request on with `call_next`.
+Every request goes through `check_api_key` before it reaches a route. The middleware compares the header value with the key from the `API_KEY` environment variable, in constant time (`hmac.compare_digest`), and either returns `401` or passes the request on with `call_next`.
 
 ## Tech stack
 
@@ -59,14 +59,17 @@ pip install -r requirements.txt
 
 ### 2. Run locally
 
+Choose a key and set it in the environment first. The app refuses to start without it.
+
 ```bash
+export API_KEY=choose-a-long-random-value        # PowerShell: $env:API_KEY = "choose-a-long-random-value"
 uvicorn api:app --reload
 ```
 
-The app runs on http://127.0.0.1:8000 by default. Every request needs the header `X-API-KEY: 12345ABCDEF`:
+The app runs on http://127.0.0.1:8000 by default. Every request needs the header `X-API-KEY` with that value:
 
 ```bash
-curl http://127.0.0.1:8000/welcome -H "X-API-KEY: 12345ABCDEF"
+curl http://127.0.0.1:8000/welcome -H "X-API-KEY: $API_KEY"
 ```
 
 Without the header, or with a wrong value, the response is `401` with `{"error": "Unauthorized"}`.
@@ -74,7 +77,7 @@ Without the header, or with a wrong value, the response is `401` with `{"error":
 Adding a user:
 
 ```bash
-curl -X POST http://127.0.0.1:8000/users -H "X-API-KEY: 12345ABCDEF" -H "Content-Type: application/json" -d '{"name": "Asha", "age": 30, "email": "asha@example.com"}'
+curl -X POST http://127.0.0.1:8000/users -H "X-API-KEY: $API_KEY" -H "Content-Type: application/json" -d '{"name": "Asha", "age": 30, "email": "asha@example.com"}'
 ```
 
 ### 3. Deploy
@@ -85,7 +88,7 @@ The `Procfile` contains the start command used by platforms that read Procfiles:
 web: uvicorn api:app --host 0.0.0.0 --port $PORT
 ```
 
-Deploy the folder to a platform that reads a Procfile. The repo includes an end-to-end guide as a PDF (`Documentation - API - End to End.pdf`), which is not summarised here.
+Deploy the folder to a platform that reads a Procfile, and set `API_KEY` in the platform's config vars (see `.env.example`). The repo includes an end-to-end guide as a PDF (`Documentation - API - End to End.pdf`), which is not summarised here.
 
 ## Testing
 
@@ -97,8 +100,7 @@ No measured results are recorded in this project.
 
 ## Limitations and caveats
 
-- **The key is hard-coded** in `api.py` as `API_KEY = "12345ABCDEF"`. Anyone with the code has the key. For real use it would come from an environment variable or a secrets store.
-- The check is a single shared key with a plain string comparison. There are no per-user accounts, no key rotation and no rate limiting.
+- The check is a single shared key (from the `API_KEY` environment variable). There are no per-user accounts, no key rotation and no rate limiting.
 - The `/docs` page and the OpenAPI schema are behind the key check too.
 - The `users` list is held in memory. Stored users are lost when the server restarts, and `POST /users` does not save anywhere else.
 - CORS allows any origin.

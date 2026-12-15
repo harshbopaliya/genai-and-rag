@@ -1,3 +1,6 @@
+import hmac
+import os
+
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -11,12 +14,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-API_KEY = "12345ABCDEF"
+# The key comes from the environment, never from the code. Fail at startup if it is missing.
+API_KEY = os.environ.get("API_KEY")
+if not API_KEY:
+    raise RuntimeError("Set the API_KEY environment variable before starting the API.")
 
 @app.middleware("http")
 async def check_api_key(request, call_next):
-    key = request.headers.get("X-API-KEY")
-    if key != API_KEY:
+    key = request.headers.get("X-API-KEY", "")
+    if not hmac.compare_digest(key.encode(), API_KEY.encode()):
         return JSONResponse(status_code=401, content={"error": "Unauthorized"})
     return await call_next(request)
 
@@ -37,7 +43,7 @@ def user_profile():
 
 
 @app.get("/user/{user_id}")
-def user_profile(user_id: int):
+def user_profile_by_id(user_id: int):
     if(user_id == 1):
         return {
             "name": "Sanjay Kumar",

@@ -22,14 +22,14 @@ This project connects the three main audio and text steps of a voice assistant: 
 flowchart LR
     Browser[Browser page<br/>index.html and script.js] -->|POST /assistant<br/>WebM audio| API[FastAPI backend<br/>main.py]
     API -->|speech to text| Whisper[OpenAI whisper-1]
-    API -->|chat completion<br/>SYSTEM_PROMPT| Chat[OpenAI gpt-4o-mini]
+    API -->|chat completion<br/>SYSTEM_PROMPT + transcript| Chat[OpenAI gpt-4o-mini]
     API -->|text to speech| TTS[OpenAI gpt-4o-mini-tts]
     API -->|transcript, response, audio_base64| Browser
 ```
 
 1. **Record:** clicking the microphone button starts a `MediaRecorder`. Clicking again stops it.
 2. **Send:** the browser posts the audio as `speech.webm` with a `session_id` field to `http://localhost:8000/assistant`.
-3. **Transcribe:** the backend saves the upload to a temporary file and sends it to Whisper.
+3. **Transcribe:** the backend sends the uploaded audio bytes straight to Whisper (no temporary file, so it works the same on Windows, macOS and Linux).
 4. **Respond:** the backend calls `gpt-4o-mini` with the system prompt and gets the reply.
 5. **Speak:** the backend converts the reply to audio and returns the transcript, the reply and the base64 audio as JSON.
 6. **Play:** the browser replaces the placeholder bubble with the transcript, adds the reply, and plays the audio.
@@ -109,11 +109,10 @@ No measured results are recorded in this project.
 
 ## Limitations and caveats
 
-- **The transcript is not sent to the model.** `getAIResponse()` sends only the system prompt. The model never sees what the user said, so the reply does not respond to the question. It writes a story from the system prompt alone.
 - The `session_id` form field is accepted but not used. The page always sends `demo-session`.
 - Each request is independent. There is no conversation memory.
 - The `/assistant` endpoint has no authentication. CORS allows any origin.
-- The backend reads the whole upload into memory before saving it to a temporary file.
+- The backend reads the whole upload into memory before sending it to Whisper, so very long recordings use more memory.
 - Errors are shown as one generic message in the chat. The details are only printed by the browser console.
 - `requirements.txt` has no version pins.
 - This is a learning project. It is not production-ready.

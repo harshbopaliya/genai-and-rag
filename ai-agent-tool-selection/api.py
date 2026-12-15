@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Import the agent
-from agent import SimpleAgent
+from agent import DEFAULT_MODEL, SimpleAgent
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -55,7 +55,7 @@ def root():
 @app.get("/health", response_model=HealthResponse)
 def health():
     """Health check endpoint."""
-    model_name = os.environ.get("LLAMA_MODEL", "llama-3.1-70b-versatile")
+    model_name = agent.model_name if agent else (os.environ.get("LLM_MODEL") or DEFAULT_MODEL)
     return HealthResponse(
         status="ok",
         model=model_name,

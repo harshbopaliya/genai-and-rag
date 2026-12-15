@@ -202,8 +202,7 @@ No measured results are recorded in this project. The log lines in "Why a semant
 - Semantic cache threshold is set to `0.15` (cosine distance). Questions within 85% similarity return a cache hit.
 - Cache stats (hit rate, cost saved) are printed in the backend terminal after every request and available at `GET /stats`. The cost figure is an estimate from the library's default cost table.
 - The Valkey Docker container must be running before starting the backend.
-- Cache hits return no sources, so the frontend shows no Sources expander for them.
-- Re-running `ingest.py` does not clear the cache, so answers cached from an older index are still served.
+- Each cached entry stores the answer, its sources and a fingerprint of `vector_store/index.faiss`. A cache hit returns the original sources, and after you re-run `ingest.py` an older entry counts as stale and the answer is regenerated. Stale entries stay in Valkey until they are overwritten or you flush it.
 - The FAISS index is loaded with `allow_dangerous_deserialization=True`, which trusts the pickle file in `vector_store/`. Only load an index you built yourself.
 - The backend allows requests from any origin (CORS `*`) and has no authentication.
 - This is a demo project for learning. It has little error handling and is not production-ready.

@@ -8,6 +8,8 @@ import requests
 from groq import Groq
 
 
+DEFAULT_MODEL = "openai/gpt-oss-120b"
+
 class SimpleAgent:
     """
     A simple AI agent that can fetch advice and search books using LLM routing.
@@ -15,7 +17,7 @@ class SimpleAgent:
 
     def __init__(self):
         self.groq_api_key = os.environ.get("GROQ_API_KEY")
-        self.model_name = os.environ.get("LLM_MODEL", "openai/gpt-oss-120b")
+        self.model_name = os.environ.get("LLM_MODEL") or DEFAULT_MODEL
 
         if not self.groq_api_key:
             raise RuntimeError("Please set GROQ_API_KEY environment variable.")
@@ -92,7 +94,7 @@ class SimpleAgent:
     # LLM helper functions
     def chat_with_model(self, messages: List[Dict[str, str]], temperature: float = 0.2) -> str:
         """
-        Send messages to Llama-70B via Groq and return the assistant text.
+        Send messages to the configured Groq model (LLM_MODEL) and return the assistant text.
         """
         result = self.groq_client.chat.completions.create(
             model=self.model_name,
